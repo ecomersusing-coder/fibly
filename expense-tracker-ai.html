@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Smart Expense Tracker</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F7F6F3;--surface:#FFFFFF;--surface2:#F0EFE9;--surface3:#E8E7E0;
+  --border:rgba(0,0,0,0.08);--border2:rgba(0,0,0,0.14);--border3:rgba(0,0,0,0.22);
+  --text:#18181A;--text2:#5A5A60;--text3:#9A9AA0;
+  --green:#0F9E6E;--green-bg:#E4F5EE;--green-text:#0A6E4C;
+  --red:#D64E28;--red-bg:#FAECE7;--red-text:#922E12;
+  --blue:#1A63B5;--blue-bg:#E8F0FA;--blue-text:#123F80;
+  --purple:#5244B8;--purple-bg:#EEEDFE;--purple-text:#332B8A;
+  --amber:#B87218;--amber-bg:#FDF3DC;--amber-text:#7A4B0A;
+  --r-md:8px;--r-lg:14px;--r-xl:20px;
+  --chat-w:360px;
+  --topbar-h:58px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#141416;--surface:#1E1E21;--surface2:#26262A;--surface3:#2E2E33;
+    --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);--border3:rgba(255,255,255,0.2);
+    --text:#F0EFF0;--text2:#9090A0;--text3:#606070;
+    --green-bg:#0A2A1E;--green-text:#5DCAA5;
+    --red-bg:#2A130A;--red-text:#F0997B;
+    --blue-bg:#0E1E38;--blue-text:#85B7EB;
+    --purple-bg:#1A1742;--purple-text:#AFA9EC;
+    --amber-bg:#261806;--amber-text:#FAC775;
+  }
+}
+html{font-size:15px}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── Topbar ── */
+.topbar{
+  position:fixed;top:0;left:0;right:0;height:var(--topbar-h);
+  background:var(--surface);border-bottom:0.5px solid var(--border2);
+  display:flex;align-items:center;padding:0 1.5rem;gap:12px;z-index:50;
+}
+.brand{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--text)}
+.brand i{font-size:22px;color:var(--green)}
+.topbar-sub{font-size:12px;color:var(--text3);margin-left:4px}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.api-badge{font-size:11px;padding:4px 10px;border-radius:20px;background:var(--green-bg);color:var(--green-text);font-weight:600;cursor:pointer;border:none}
+.api-badge.warn{background:var(--amber-bg);color:var(--amber-text)}
+
+/* ── Layout ── */
+.layout{display:flex;padding-top:var(--topbar-h);height:100vh}
+.main-area{flex:1;overflow-y:auto;padding:1.5rem;min-width:0}
+.chat-sidebar{
+  width:var(--chat-w);flex-shrink:0;
+  border-left:0.5px solid var(--border2);
+  display:flex;flex-direction:column;
+  height:calc(100vh - var(--topbar-h));
+  position:sticky;top:var(--topbar-h);
+  background:var(--surface);
+}
+
+/* ── Metrics ── */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem}
+.metric{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r-lg);padding:1rem 1.1rem}
+.metric-label{font-size:11px;color:var(--text3);font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin-bottom:5px}
+.metric-value{font-size:22px;font-weight:700;color:var(--text)}
+.metric-value.green{color:var(--green)}.metric-value.red{color:var(--red)}
+.metric-value.blue{color:var(--blue)}.metric-value.purple{color:var(--purple)}
+.metric-sub{font-size:11px;color:var(--text3);margin-top:3px}
+
+/* ── Cards ── */
+.card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r-lg);padding:1.1rem 1.25rem;margin-bottom:1rem}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.9rem}
+.card-title{font-size:12px;font-weight:700;color:var(--text2);letter-spacing:.06em;text-transform:uppercase}
+.card-action{font-size:12px;color:var(--blue);cursor:pointer;background:none;border:none;font-family:inherit;padding:0}
+
+/* ── Charts ── */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem}
+.chart-wrap{position:relative;width:100%;height:200px}
+
+/* ── Transaction list ── */
+.list-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pill-btn{padding:4px 12px;border:0.5px solid var(--border2);border-radius:20px;background:transparent;font-size:12px;font-weight:500;cursor:pointer;color:var(--text2);transition:all .12s;font-family:inherit;white-space:nowrap}
+.pill-btn.active{background:var(--text);color:var(--bg);border-color:transparent}
+.txn-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:.5px solid var(--border)}
+.txn-item:last-child{border-bottom:none}
+.txn-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.txn-info{flex:1;min-width:0}
+.txn-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txn-meta{font-size:11px;color:var(--text3);margin-top:2px}
+.txn-cat-badge{display:inline-block;font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;margin-left:4px;vertical-align:middle}
+.txn-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.txn-amount{font-size:13px;font-weight:700}
+.txn-amount.income{color:var(--green)}.txn-amount.expense{color:var(--red)}
+.txn-amount.credit{color:var(--blue)}.txn-amount.debit{color:var(--red)}
+.txn-del{background:none;border:none;cursor:pointer;color:var(--text3);font-size:14px;padding:3px;border-radius:5px;display:flex;opacity:.5;transition:opacity .12s}
+.txn-del:hover{opacity:1;color:var(--red)}
+.empty-state{text-align:center;padding:2.5rem 0;color:var(--text3)}
+.empty-state i{display:block;font-size:36px;margin-bottom:8px;opacity:.3}
+
+/* ── Category legend ── */
+.cat-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px}
+.cat-tag{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text2)}
+.cat-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+
+/* ── Chat sidebar ── */
+.chat-header{padding:.9rem 1rem;border-bottom:.5px solid var(--border);display:flex;align-items:center;gap:8px}
+.chat-header-title{font-size:13px;font-weight:700;color:var(--text)}
+.ai-dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0}
+.ai-dot.thinking{animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.chat-messages{flex:1;overflow-y:auto;padding:.75rem 1rem;display:flex;flex-direction:column;gap:.6rem}
+.msg{max-width:88%;padding:.6rem .85rem;border-radius:var(--r-lg);font-size:13px;line-height:1.5;word-break:break-word}
+.msg.user{background:var(--text);color:var(--bg);align-self:flex-end;border-bottom-right-radius:4px}
+.msg.ai{background:var(--surface2);color:var(--text);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.ai.error{background:var(--red-bg);color:var(--red-text)}
+.msg.ai.success{background:var(--green-bg);color:var(--green-text)}
+.msg-time{font-size:10px;color:var(--text3);align-self:flex-end;margin-top:-2px}
+.msg-time.right{align-self:flex-end}
+.chat-form{padding:.75rem;border-top:.5px solid var(--border);display:flex;gap:8px;align-items:flex-end}
+.chat-input{flex:1;border:.5px solid var(--border2);border-radius:var(--r-md);padding:8px 11px;font-size:13px;font-family:inherit;background:var(--bg);color:var(--text);resize:none;min-height:38px;max-height:100px;outline:none;transition:border-color .15s;line-height:1.4}
+.chat-input:focus{border-color:var(--blue)}
+.chat-send{width:36px;height:36px;border-radius:var(--r-md);background:var(--text);color:var(--bg);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;transition:opacity .15s}
+.chat-send:hover{opacity:.8}
+.chat-send:disabled{opacity:.4;cursor:not-allowed}
+.chat-chips{padding:0 .75rem .5rem;display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-size:11px;padding:4px 9px;border:.5px solid var(--border2);border-radius:12px;background:transparent;cursor:pointer;color:var(--text2);font-family:inherit;transition:all .1s;white-space:nowrap}
+.chip:hover{background:var(--surface2);color:var(--text)}
+
+/* ── API key modal ── */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:center;justify-content:center}
+.modal{background:var(--surface);border-radius:var(--r-xl);padding:2rem;width:420px;max-width:90vw;border:.5px solid var(--border2)}
+.modal h2{font-size:18px;font-weight:700;margin-bottom:.5rem}
+.modal p{font-size:13px;color:var(--text2);margin-bottom:1.25rem;line-height:1.6}
+.modal input{width:100%;padding:10px 13px;border:.5px solid var(--border2);border-radius:var(--r-md);font-size:14px;font-family:inherit;background:var(--bg);color:var(--text);outline:none;margin-bottom:12px}
+.modal input:focus{border-color:var(--blue)}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end}
+.btn-primary{padding:9px 20px;background:var(--text);color:var(--bg);border:none;border-radius:var(--r-md);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.btn-secondary{padding:9px 20px;background:transparent;color:var(--text2);border:.5px solid var(--border2);border-radius:var(--r-md);font-size:13px;cursor:pointer;font-family:inherit}
+.modal-link{font-size:12px;color:var(--blue);display:inline-block;margin-bottom:12px}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%) translateY(10px);background:var(--text);color:var(--bg);padding:9px 18px;border-radius:20px;font-size:13px;font-weight:500;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:200}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── Sub-category pills ── */
+.subcat-badge{font-size:10px;padding:1px 5px;border-radius:3px;font-weight:600;background:var(--surface3);color:var(--text2);vertical-align:middle;margin-left:3px}
+
+/* ── Report output ── */
+.report-block{background:var(--surface2);border-radius:var(--r-md);padding:.75rem;margin-top:.5rem;font-size:12px;line-height:1.7;color:var(--text);white-space:pre-wrap}
+
+/* ── Responsive ── */
+@media(max-width:900px){
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .charts-row{grid-template-columns:1fr}
+}
+@media(max-width:640px){
+  :root{--chat-w:100%}
+  .layout{flex-direction:column}
+  .chat-sidebar{width:100%;height:420px;position:static;border-left:none;border-top:.5px solid var(--border2)}
+  .main-area{overflow-y:auto}
+  .metrics{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<header class="topbar">
+  <div class="brand"><i class="ti ti-brain" aria-hidden="true"></i> Finly AI</div>
+  <span class="topbar-sub">Smart Expense Tracker</span>
+  <div class="topbar-right">
+    <button class="api-badge warn" id="api-status-btn" onclick="openApiModal()">⚡ Set API Key</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- Main dashboard -->
+  <main class="main-area">
+
+    <!-- Metrics -->
+    <section class="metrics" aria-label="Summary">
+      <div class="metric">
+        <div class="metric-label">Income</div>
+        <div class="metric-value green" id="m-income">₹0</div>
+        <div class="metric-sub" id="m-income-ct">0 entries</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Expense</div>
+        <div class="metric-value red" id="m-expense">₹0</div>
+        <div class="metric-sub" id="m-expense-ct">0 entries</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Credits</div>
+        <div class="metric-value blue" id="m-credit">₹0</div>
+        <div class="metric-sub" id="m-credit-ct">0 entries</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Debits</div>
+        <div class="metric-value purple" id="m-debit">₹0</div>
+        <div class="metric-sub" id="m-debit-ct">0 entries</div>
+      </div>
+    </section>
+
+    <!-- Charts -->
+    <div class="charts-row">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Category breakdown</span>
+        </div>
+        <div id="donut-empty" style="text-align:center;padding:2rem 0;color:var(--text3);font-size:13px">No expense data yet</div>
+        <div class="chart-wrap" id="donut-wrap" style="display:none"><canvas id="donut-chart" role="img" aria-label="Category breakdown donut chart"></canvas></div>
+        <div class="cat-legend" id="cat-legend"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Monthly overview</span></div>
+        <div class="chart-wrap"><canvas id="bar-chart" role="img" aria-label="Monthly income vs expense bar chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Transactions -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Transactions</span>
+        <div class="list-controls">
+          <button class="pill-btn active" onclick="setFilter('all',this)">All</button>
+          <button class="pill-btn" onclick="setFilter('income',this)">Income</button>
+          <button class="pill-btn" onclick="setFilter('expense',this)">Expense</button>
+          <button class="pill-btn" onclick="setFilter('credit',this)">Credit</button>
+          <button class="pill-btn" onclick="setFilter('debit',this)">Debit</button>
+        </div>
+      </div>
+      <div id="txn-list" role="list"></div>
+    </div>
+
+  </main>
+
+  <!-- Chat Sidebar -->
+  <aside class="chat-sidebar" aria-label="AI Assistant">
+    <div class="chat-header">
+      <div class="ai-dot" id="ai-dot"></div>
+      <span class="chat-header-title">AI Assistant</span>
+      <span style="font-size:11px;color:var(--text3);margin-left:auto">chat to add or report</span>
+    </div>
+    <div class="chat-messages" id="chat-messages">
+      <div class="msg ai">👋 Hi! I'm your AI finance assistant.<br><br>You can tell me things like:<br>
+      • <em>"spent 450 on Swiggy today"</em><br>
+      • <em>"received salary 55000"</em><br>
+      • <em>"credit card bill 12000"</em><br>
+      • <em>"show me this month's report"</em><br>
+      • <em>"how much did I spend on food?"</em><br><br>
+      Set your API key to get started ⚡</div>
+    </div>
+    <div class="chat-chips" id="chat-chips">
+      <button class="chip" onclick="chipSend('Show monthly report')">📊 Monthly report</button>
+      <button class="chip" onclick="chipSend('Top 5 expenses this month')">🔝 Top expenses</button>
+      <button class="chip" onclick="chipSend('How much did I spend on food?')">🍔 Food spending</button>
+      <button class="chip" onclick="chipSend('What is my savings rate?')">💰 Savings rate</button>
+      <button class="chip" onclick="chipSend('Show category breakdown')">📂 Categories</button>
+    </div>
+    <form class="chat-form" onsubmit="return false">
+      <textarea class="chat-input" id="chat-input" placeholder="Add transaction or ask a question…" rows="1"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}"
+        oninput="autoGrow(this)"></textarea>
+      <button class="chat-send" id="send-btn" onclick="sendChat()" aria-label="Send"><i class="ti ti-send" aria-hidden="true"></i></button>
+    </form>
+  </aside>
+</div>
+
+<!-- API Key Modal -->
+<div class="modal-backdrop" id="api-modal" style="display:none">
+  <div class="modal">
+    <h2>Connect your Anthropic API key</h2>
+    <p>Your key is stored only in this browser (localStorage). It never leaves your device — all AI calls are made directly from your browser to Anthropic.</p>
+    <a class="modal-link" href="https://console.anthropic.com/api-keys" target="_blank">Get a free API key →</a>
+    <input type="password" id="api-key-input" placeholder="sk-ant-api03-…" autocomplete="off"/>
+    <div class="modal-btns">
+      <button class="btn-secondary" onclick="closeApiModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveApiKey()">Save & connect</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════
+//  DATA & CONFIG
+// ════════════════════════════════════════════
+const CAT_CONFIG = {
+  income:{
+    color:'#0F9E6E', bg:'#E4F5EE',
+    subs:{
+      'Salary':        {icon:'ti-briefcase',    color:'#0F9E6E'},
+      'Freelance':     {icon:'ti-device-laptop',color:'#1A63B5'},
+      'Business':      {icon:'ti-building-store',color:'#5244B8'},
+      'Investment':    {icon:'ti-chart-candle', color:'#B87218'},
+      'Rental income': {icon:'ti-home-dollar',  color:'#0F9E6E'},
+      'Bonus':         {icon:'ti-gift',         color:'#5244B8'},
+      'Refund':        {icon:'ti-receipt-refund',color:'#1A63B5'},
+      'Other income':  {icon:'ti-plus',         color:'#9A9AA0'},
+    }
+  },
+  expense:{
+    color:'#D64E28', bg:'#FAECE7',
+    subs:{
+      'Food & dining': {icon:'ti-tools-kitchen-2',color:'#D64E28'},
+      'Groceries':     {icon:'ti-shopping-cart',  color:'#D64E28'},
+      'Transport':     {icon:'ti-car',             color:'#1A63B5'},
+      'Fuel':          {icon:'ti-gas-station',     color:'#B87218'},
+      'Shopping':      {icon:'ti-shopping-bag',    color:'#993556'},
+      'Clothing':      {icon:'ti-shirt',           color:'#993556'},
+      'Health':        {icon:'ti-heart-rate-monitor',color:'#0F9E6E'},
+      'Medicine':      {icon:'ti-pill',            color:'#0F9E6E'},
+      'Entertainment': {icon:'ti-device-tv',       color:'#5244B8'},
+      'Subscriptions': {icon:'ti-refresh',         color:'#5244B8'},
+      'Bills':         {icon:'ti-receipt-2',       color:'#B87218'},
+      'Electricity':   {icon:'ti-bolt',            color:'#B87218'},
+      'Rent':          {icon:'ti-home',            color:'#333'},
+      'Education':     {icon:'ti-school',          color:'#5244B8'},
+      'Travel':        {icon:'ti-plane',           color:'#1A63B5'},
+      'Personal care': {icon:'ti-sparkles',        color:'#993556'},
+      'Other expense': {icon:'ti-dots',            color:'#9A9AA0'},
+    }
+  },
+  credit:{
+    color:'#1A63B5', bg:'#E8F0FA',
+    subs:{
+      'Bank transfer in': {icon:'ti-arrows-transfer-down',color:'#1A63B5'},
+      'Loan received':    {icon:'ti-cash',               color:'#1A63B5'},
+      'Credit card':      {icon:'ti-credit-card',        color:'#5244B8'},
+      'UPI received':     {icon:'ti-qrcode',             color:'#0F9E6E'},
+      'Interest earned':  {icon:'ti-percentage',         color:'#B87218'},
+      'Other credit':     {icon:'ti-plus-minus',         color:'#9A9AA0'},
+    }
+  },
+  debit:{
+    color:'#5244B8', bg:'#EEEDFE',
+    subs:{
+      'Bank transfer out':{icon:'ti-arrows-transfer-up',color:'#5244B8'},
+      'Loan payment':     {icon:'ti-cash',              color:'#D64E28'},
+      'EMI':              {icon:'ti-calendar-due',      color:'#D64E28'},
+      'Credit card bill': {icon:'ti-credit-card',       color:'#5244B8'},
+      'UPI sent':         {icon:'ti-qrcode',            color:'#5244B8'},
+      'Investment debit': {icon:'ti-chart-candle',      color:'#B87218'},
+      'Other debit':      {icon:'ti-minus',             color:'#9A9AA0'},
+    }
+  }
+};
+
+let txns = [];
+let currentFilter = 'all';
+let catChartInst = null;
+let barChartInst = null;
+let chatHistory = [];
+let isAIThinking = false;
+
+try { txns = JSON.parse(localStorage.getItem('finly_v1') || '[]'); } catch(e){}
+
+function save(){ try{localStorage.setItem('finly_v1',JSON.stringify(txns))}catch(e){} }
+function getApiKey(){ return localStorage.getItem('finly_apikey') || '' }
+function saveApiKey(){
+  const v = document.getElementById('api-key-input').value.trim();
+  if(!v){ showToast('Paste a valid key'); return; }
+  localStorage.setItem('finly_apikey', v);
+  closeApiModal();
+  updateApiStatus();
+  showToast('API key saved ✓');
+  addAIMsg('API key connected! 🎉 Now try: "spent 500 on pizza today" or "show monthly report"');
+}
+function openApiModal(){
+  document.getElementById('api-key-input').value = getApiKey();
+  document.getElementById('api-modal').style.display='flex';
+}
+function closeApiModal(){ document.getElementById('api-modal').style.display='none' }
+function updateApiStatus(){
+  const btn = document.getElementById('api-status-btn');
+  if(getApiKey()){ btn.textContent='✓ AI Connected'; btn.className='api-badge'; }
+  else{ btn.textContent='⚡ Set API Key'; btn.className='api-badge warn'; }
+}
+
+// ════════════════════════════════════════════
+//  FORMATTING
+// ════════════════════════════════════════════
+function fmt(n){
+  return '₹'+Math.abs(n).toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:2});
+}
+function fmtDate(d){
+  return new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+}
+function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+function getCatInfo(type,subcat){
+  const t = CAT_CONFIG[type];
+  if(!t) return {icon:'ti-dots',color:'#9A9AA0',bg:'#eee'};
+  const s = t.subs[subcat];
+  return s ? {...s,bg:t.bg} : {icon:'ti-dots',color:t.color,bg:t.bg};
+}
+function typeColor(type){
+  return {income:'green',expense:'red',credit:'blue',debit:'purple'}[type]||'';
+}
+function typeSign(type){
+  return {income:'+',expense:'-',credit:'+',debit:'-'}[type]||'';
+}
+
+// ════════════════════════════════════════════
+//  RENDER
+// ════════════════════════════════════════════
+function render(){ renderMetrics(); renderDonut(); renderBar(); renderList(); }
+
+function renderMetrics(){
+  ['income','expense','credit','debit'].forEach(type=>{
+    const list = txns.filter(t=>t.type===type);
+    const total = list.reduce((s,t)=>s+t.amount,0);
+    document.getElementById('m-'+type).textContent = fmt(total);
+    document.getElementById('m-'+type+'-ct').textContent = list.length+' entr'+(list.length===1?'y':'ies');
+  });
+}
+
+function renderDonut(){
+  const exp = txns.filter(t=>t.type==='expense');
+  const map = {};
+  exp.forEach(t=>{ map[t.subcat]=(map[t.subcat]||0)+t.amount; });
+  const labels = Object.keys(map);
+  const data = labels.map(l=>map[l]);
+  const colors = labels.map(l=>getCatInfo('expense',l).color);
+  const total = data.reduce((s,v)=>s+v,0);
+
+  const emptyEl = document.getElementById('donut-empty');
+  const wrapEl = document.getElementById('donut-wrap');
+  const legEl = document.getElementById('cat-legend');
+
+  if(!labels.length){ emptyEl.style.display=''; wrapEl.style.display='none'; if(catChartInst){catChartInst.destroy();catChartInst=null;} legEl.innerHTML=''; return; }
+  emptyEl.style.display='none'; wrapEl.style.display='';
+
+  legEl.innerHTML = labels.map((l,i)=>{
+    const pct = total?Math.round(data[i]/total*100):0;
+    return `<span class="cat-tag"><span class="cat-dot" style="background:${colors[i]}"></span>${l} ${pct}%</span>`;
+  }).join('');
+
+  if(catChartInst) catChartInst.destroy();
+  catChartInst = new Chart(document.getElementById('donut-chart'),{
+    type:'doughnut',
+    data:{ labels, datasets:[{ data, backgroundColor:colors, borderWidth:2,
+      borderColor: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()||'#fff',
+      hoverOffset:6 }] },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'62%',
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label:ctx=>` ${ctx.label}: ${fmt(ctx.parsed)}` } } } }
+  });
+}
+
+function renderBar(){
+  const months=[];
+  const now=new Date();
+  for(let i=5;i>=0;i--){
+    const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+    months.push({label:d.toLocaleDateString('en-IN',{month:'short',year:'2-digit'}),y:d.getFullYear(),m:d.getMonth()});
+  }
+  const byMonth=(type)=>months.map(mo=>txns.filter(t=>t.type===type&&new Date(t.date+'T00:00:00').getFullYear()===mo.y&&new Date(t.date+'T00:00:00').getMonth()===mo.m).reduce((s,t)=>s+t.amount,0));
+
+  if(barChartInst) barChartInst.destroy();
+  barChartInst = new Chart(document.getElementById('bar-chart'),{
+    type:'bar',
+    data:{ labels:months.map(m=>m.label),
+      datasets:[
+        {label:'Income',  data:byMonth('income'),  backgroundColor:'#0F9E6E22',borderColor:'#0F9E6E',borderWidth:1.5,borderRadius:4},
+        {label:'Expense', data:byMonth('expense'), backgroundColor:'#D64E2822',borderColor:'#D64E28',borderWidth:1.5,borderRadius:4},
+        {label:'Credit',  data:byMonth('credit'),  backgroundColor:'#1A63B522',borderColor:'#1A63B5',borderWidth:1.5,borderRadius:4},
+        {label:'Debit',   data:byMonth('debit'),   backgroundColor:'#5244B822',borderColor:'#5244B8',borderWidth:1.5,borderRadius:4},
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:true,labels:{boxWidth:10,boxHeight:10,font:{size:11}}},
+        tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${fmt(ctx.parsed.y)}`}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:11}}},
+        y:{grid:{color:'rgba(128,128,128,0.08)'},ticks:{callback:v=>'₹'+v.toLocaleString('en-IN'),font:{size:10}}}
+      }
+    }
+  });
+}
+
+function renderList(){
+  const el = document.getElementById('txn-list');
+  let list = txns;
+  if(currentFilter!=='all') list = txns.filter(t=>t.type===currentFilter);
+  list = [...list].sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+  if(!list.length){
+    el.innerHTML=`<div class="empty-state"><i class="ti ti-receipt-off" aria-hidden="true"></i><p>No transactions yet — chat to add one</p></div>`;
+    return;
+  }
+
+  el.innerHTML = list.slice(0,60).map(t=>{
+    const info = getCatInfo(t.type, t.subcat);
+    const sign = typeSign(t.type);
+    const col  = typeColor(t.type);
+    return `<div class="txn-item" role="listitem">
+      <div class="txn-icon" style="background:${info.bg}">
+        <i class="ti ${info.icon}" style="color:${info.color}" aria-hidden="true"></i>
+      </div>
+      <div class="txn-info">
+        <div class="txn-name">${escHtml(t.desc)}
+          <span class="subcat-badge">${escHtml(t.subcat)}</span>
+        </div>
+        <div class="txn-meta">${escHtml(t.cat)} &middot; ${fmtDate(t.date)}${t.note?` &middot; ${escHtml(t.note)}`:''}
+        </div>
+      </div>
+      <div class="txn-right">
+        <span class="txn-amount ${t.type}">${sign}${fmt(t.amount)}</span>
+        <button class="txn-del" onclick="deleteTxn(${t.id})" aria-label="Delete"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setFilter(f,btn){
+  currentFilter=f;
+  document.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function deleteTxn(id){
+  txns = txns.filter(t=>t.id!==id);
+  save(); render(); showToast('Deleted');
+}
+
+// ════════════════════════════════════════════
+//  CHAT
+// ════════════════════════════════════════════
+function autoGrow(el){
+  el.style.height='auto';
+  el.style.height=Math.min(el.scrollHeight,100)+'px';
+}
+function chipSend(text){
+  document.getElementById('chat-input').value=text;
+  sendChat();
+}
+function addUserMsg(text){
+  const box=document.getElementById('chat-messages');
+  box.innerHTML+=`<div class="msg user">${escHtml(text)}</div>`;
+  box.scrollTop=box.scrollHeight;
+}
+function addAIMsg(text,cls=''){
+  const box=document.getElementById('chat-messages');
+  const safe=text.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  box.innerHTML+=`<div class="msg ai ${cls}">${safe}</div>`;
+  box.scrollTop=box.scrollHeight;
+}
+function setThinking(v){
+  isAIThinking=v;
+  document.getElementById('ai-dot').className='ai-dot'+(v?' thinking':'');
+  document.getElementById('send-btn').disabled=v;
+}
+
+async function sendChat(){
+  const input=document.getElementById('chat-input');
+  const text=input.value.trim();
+  if(!text||isAIThinking) return;
+  if(!getApiKey()){ openApiModal(); return; }
+
+  input.value='';
+  input.style.height='auto';
+  addUserMsg(text);
+  setThinking(true);
+
+  // Build context for the AI
+  const txnSummary = buildTxnContext();
+  const catList = buildCatList();
+
+  const systemPrompt = `You are a smart personal finance AI assistant embedded in "Finly AI" — an expense tracker app.
+
+TODAY'S DATE: ${new Date().toISOString().split('T')[0]}
+
+TRANSACTION CATEGORIES AVAILABLE:
+${catList}
+
+CURRENT TRANSACTION DATA:
+${txnSummary}
+
+YOUR TWO JOBS:
+1. ADD TRANSACTIONS: When the user describes a money event, extract and return a JSON action.
+2. ANSWER QUESTIONS / GENERATE REPORTS: When asked about spending, income, reports — answer directly using the transaction data above.
+
+FOR ADDING TRANSACTIONS — respond ONLY with a JSON block (no extra text before/after JSON when adding):
+{
+  "action": "add_transaction",
+  "transactions": [
+    {
+      "type": "expense|income|credit|debit",
+      "amount": 500,
+      "desc": "Swiggy order",
+      "cat": "expense",
+      "subcat": "Food & dining",
+      "date": "2024-01-15",
+      "note": ""
+    }
+  ],
+  "reply": "Added ₹500 expense for Swiggy (Food & dining) 🍔"
+}
+
+TYPE RULES:
+- income: money received (salary, freelance, business, gift)
+- expense: money spent (food, shopping, bills, transport)
+- credit: money credited to bank/account (bank transfer in, loan received, UPI received)
+- debit: money debited from bank/account (EMI, loan payment, credit card bill, bank transfer out)
+
+AUTO-DETECT SUBCATEGORY:
+- swiggy/zomato/food/restaurant/dinner/lunch = "Food & dining"
+- groceries/vegetables/kirana = "Groceries"
+- petrol/fuel/diesel = "Fuel"
+- uber/ola/cab/auto/bus/metro/train = "Transport"
+- salary/ctc/pay = "Salary"
+- freelance/project payment = "Freelance"
+- emi/loan payment = "EMI"
+- electricity/water/wifi/internet/gas bill = "Electricity" or "Bills"
+- credit card bill = "Credit card bill"
+- upi/gpay/phonepe/paytm received = "UPI received"
+- upi/gpay/phonepe/paytm sent = "UPI sent"
+- mutual fund/sip/stocks = "Investment debit" or "Investment"
+- rent/house rent = "Rent"
+- medicine/pharmacy/doctor/hospital = "Medicine" or "Health"
+- movie/netflix/spotify/ott = "Entertainment" or "Subscriptions"
+
+FOR REPORTS & QUESTIONS — answer conversationally with numbers from the data. Format amounts as ₹X,XXX. Use bullet points for lists. Be concise and helpful.
+
+If user mentions multiple transactions in one message, add all of them in the transactions array.`;
+
+  chatHistory.push({role:'user',content:text});
+
+  try{
+    const resp = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'x-api-key': getApiKey(),
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
+      body: JSON.stringify({
+        model:'claude-sonnet-4-6',
+        max_tokens:1000,
+        system: systemPrompt,
+        messages: chatHistory.slice(-10)
+      })
+    });
+
+    if(!resp.ok){
+      const err=await resp.json().catch(()=>({}));
+      throw new Error(err.error?.message||'API error '+resp.status);
+    }
+
+    const data = await resp.json();
+    const content = data.content?.[0]?.text || '';
+    chatHistory.push({role:'assistant',content});
+
+    // Try to parse JSON action
+    const jsonMatch = content.match(/\{[\s\S]*"action"\s*:\s*"add_transaction"[\s\S]*\}/);
+    if(jsonMatch){
+      try{
+        const parsed = JSON.parse(jsonMatch[0]);
+        if(parsed.action==='add_transaction' && parsed.transactions?.length){
+          parsed.transactions.forEach(t=>{
+            txns.unshift({
+              id: Date.now()+Math.random(),
+              type: t.type||'expense',
+              amount: parseFloat(t.amount)||0,
+              desc: t.desc||'Transaction',
+              cat: t.cat||t.type||'expense',
+              subcat: t.subcat||'Other expense',
+              date: t.date||new Date().toISOString().split('T')[0],
+              note: t.note||''
+            });
+          });
+          save(); render();
+          addAIMsg(parsed.reply||`Added ${parsed.transactions.length} transaction(s) ✓`,'success');
+        }
+      } catch(pe){
+        // JSON parse failed, show as plain text
+        addAIMsg(content.replace(jsonMatch[0],'').trim()||content);
+      }
+    } else {
+      addAIMsg(content);
+    }
+
+  } catch(e){
+    chatHistory.pop();
+    addAIMsg('Error: '+e.message+'\n\nCheck your API key or try again.','error');
+  }
+  setThinking(false);
+}
+
+function buildTxnContext(){
+  if(!txns.length) return 'No transactions yet.';
+  const now=new Date();
+  const thisMonth=txns.filter(t=>{
+    const d=new Date(t.date+'T00:00:00');
+    return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();
+  });
+  const lines=[
+    `Total transactions: ${txns.length}`,
+    `This month (${now.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}): ${thisMonth.length} transactions`,
+    '',
+    'TOTALS ALL TIME:'
+  ];
+  ['income','expense','credit','debit'].forEach(type=>{
+    const total=txns.filter(t=>t.type===type).reduce((s,t)=>s+t.amount,0);
+    const ct=txns.filter(t=>t.type===type).length;
+    lines.push(`  ${type}: ₹${total.toLocaleString('en-IN')} (${ct} entries)`);
+  });
+  lines.push('','THIS MONTH TRANSACTIONS (latest 30):');
+  thisMonth.slice(0,30).forEach(t=>{
+    lines.push(`  [${t.date}] ${t.type.toUpperCase()} | ${t.desc} | ${t.subcat} | ₹${t.amount}`);
+  });
+  if(txns.length>thisMonth.length){
+    lines.push('','OLDER TRANSACTIONS (latest 20):');
+    txns.filter(t=>!thisMonth.includes(t)).slice(0,20).forEach(t=>{
+      lines.push(`  [${t.date}] ${t.type.toUpperCase()} | ${t.desc} | ${t.subcat} | ₹${t.amount}`);
+    });
+  }
+  // Sub-category totals
+  const catMap={};
+  txns.forEach(t=>{
+    const k=t.type+':'+t.subcat;
+    catMap[k]=(catMap[k]||0)+t.amount;
+  });
+  lines.push('','SUBCATEGORY TOTALS:');
+  Object.entries(catMap).sort((a,b)=>b[1]-a[1]).slice(0,20).forEach(([k,v])=>{
+    lines.push(`  ${k}: ₹${v.toLocaleString('en-IN')}`);
+  });
+  return lines.join('\n');
+}
+
+function buildCatList(){
+  const lines=[];
+  Object.entries(CAT_CONFIG).forEach(([type,cfg])=>{
+    lines.push(`${type.toUpperCase()}: ${Object.keys(cfg.subs).join(', ')}`);
+  });
+  return lines.join('\n');
+}
+
+// ════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+// ════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════
+updateApiStatus();
+render();
+</script>
+</body>
+</html>
